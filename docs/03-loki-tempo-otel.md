@@ -411,6 +411,60 @@ Jeśli zamiast jednego trace'a zobaczysz dwa osobne (każdy z jednym serwisem), 
 2. To samo zapytaniem: `topk(5, sum by (k8s_namespace_name, k8s_container_name) (bytes_over_time({k8s_namespace_name=~".+"}[1h])))`.
 3. Zastanów się, czy wszystkie te logi są potrzebne. W etapie 7 (Grafana Cloud) za każdy GB się płaci.
 
+### Ćwiczenie 5: Czytanie instrumentacji (perspektywa Platform Engineera)
+
+Platform Engineer nie pisze instrumentacji za zespoły, ale musi umieć ją przeczytać: przy urwanych trace'ach, złych nazwach serwisów czy podwójnych logach przyczyna zwykle leży w kodzie aplikacji.
+
+**Pojęcia, których szukasz w kodzie:**
+
+| Warstwa | Rola | Bez niej |
+|---|---|---|
+| **API** (`go.opentelemetry.io/otel`, `.../trace`) | Interfejsy używane w kodzie aplikacji: `tracer.Start(...)`, `span.End()` | — |
+| **SDK** (`.../otel/sdk/...`) | Implementacja: zasób (`service.name`), batching, sampling, `TracerProvider` | API działa „na niby” (no-op): spany powstają i znikają |
+| **Exporter** (`.../exporters/otlp/...`) | Protokół i cel wysyłki (OTLP gRPC/HTTP) | SDK zbiera dane, ale nigdzie ich nie wysyła |
+| **Biblioteki instrumentacji** (`.../contrib/instrumentation/...`) | Gotowe spany dla frameworków (router, klient HTTP, baza) | Każdy span trzeba pisać ręcznie |
+| **Propagator** | Zapis i odczyt kontekstu w nagłówkach (`traceparent`) | Trace urywa się na granicy serwisów |
+
+**Trzy poziomy instrumentacji:**
+1. **Ręczna:** deweloper inicjuje SDK i sam tworzy spany.
+2. **Biblioteki instrumentacji:** deweloper opakowuje framework jedną linią, a spany powstają same dla każdego żądania.
+3. **Zero-code (autoinstrumentacja):** agent dołączany z zewnątrz, bez zmiany kodu (etap 4).
+
+Przejrzyj kod podinfo w wersji, którą masz wdrożoną (tag `6.17.0`), i odpowiedz na pytania:
+
+| Plik | Link |
+|---|---|
+| `go.mod` | https://github.com/stefanprodan/podinfo/blob/6.17.0/go.mod |
+| `pkg/api/http/tracer.go` | https://github.com/stefanprodan/podinfo/blob/6.17.0/pkg/api/http/tracer.go |
+| `pkg/api/http/server.go` | https://github.com/stefanprodan/podinfo/blob/6.17.0/pkg/api/http/server.go |
+| `pkg/api/http/delay.go` | https://github.com/stefanprodan/podinfo/blob/6.17.0/pkg/api/http/delay.go |
+| `pkg/api/http/echo.go` | https://github.com/stefanprodan/podinfo/blob/6.17.0/pkg/api/http/echo.go |
+| `cmd/podinfo/main.go` | https://github.com/stefanprodan/podinfo/blob/6.17.0/cmd/podinfo/main.go |
+
+1. Które zależności w `go.mod` to API, które SDK, a które exportery i biblioteki instrumentacji?
+2. Gdzie jest inicjalizacja SDK? Co się dzieje, gdy nie podasz `--otel-service-name`?
+3. Skąd exporter bierze adres kolektora? W kodzie nie ma żadnego adresu.
+4. Czy podinfo uwzględni `OTEL_SERVICE_NAME` i `OTEL_RESOURCE_ATTRIBUTES`, gdyby platforma wstrzyknęła je wszystkim aplikacjom? Dlaczego?
+5. Gdzie jest middleware, który tworzy span dla każdego żądania HTTP? Który poziom instrumentacji to jest?
+6. Znajdź ręczny span. Ile spanów zobaczysz w Tempo dla jednego `GET /delay/1` i jak są zagnieżdżone? Sprawdź w Tempo.
+7. Dlaczego ćwiczenie 2 (rozproszony trace) daje jeden trace z dwoma serwisami, a nie dwa osobne? Która linia w `echo.go` za to odpowiada?
+8. Dlaczego w ćwiczeniu 1 logi są w Loki podwójnie? Która linia w `main.go` za to odpowiada?
+
+<details>
+<summary>Odpowiedzi</summary>
+
+1. **API:** `go.opentelemetry.io/otel`, `.../otel/trace`. **SDK:** `.../otel/sdk`, `.../otel/sdk/log`. **Exportery:** `.../exporters/otlp/otlptrace/otlptracegrpc`, `.../exporters/otlp/otlplog/otlploggrpc`. **Biblioteki instrumentacji:** `.../contrib/instrumentation/.../otelmux` (router), `.../otelhttp` i `.../otelhttptrace` (klient HTTP). **Most logów:** `.../contrib/bridges/otelzap`. **Propagatory:** `.../contrib/propagators/{b3,jaeger,ot,aws}`.
+2. `initTracer()` w `tracer.go`, wywoływana w `server.go`. Bez flagi tworzony jest `NewNoopTracerProvider()`: kod tworzy spany, ale nic z nimi nie robi, więc instrumentacja jest prawie darmowa, dopóki jej nie włączysz.
+3. `otlptracegrpc.NewClient()` jest wywołane bez parametrów, więc exporter czyta standardowe zmienne `OTEL_EXPORTER_OTLP_ENDPOINT` i `OTEL_EXPORTER_OTLP_INSECURE`. Nazwy są wspólne dla SDK we wszystkich językach (specyfikacja OpenTelemetry).
+4. Nie. Zasób jest budowany przez `resource.NewWithAttributes(...)` z nazwą z flagi, a nie przez `resource.Default()` czy detektor środowiskowy, który czytałby te zmienne. Standard platformy „nie działa” w tej jednej aplikacji, a wyjaśnić to można tylko patrząc w kod.
+5. `NewOpenTelemetryMiddleware()` → `otelmux.Middleware(...)`, podpięte do routera w `server.go`. To poziom 2: jedna linia, a span powstaje dla każdego endpointu.
+6. `s.tracer.Start(r.Context(), "delayHandler")` w `delay.go`. Dwa spany: span HTTP z middleware (rodzic) i `delayHandler` (dziecko), bo `r.Context()` niesie kontekst spana rodzica.
+7. `client := http.Client{Transport: otelhttp.NewTransport(transport)}`: klient opakowany w `otelhttp` wstrzykuje nagłówek `traceparent` do wywołania backendu, a middleware backendu go odczytuje. Bez tego opakowania byłyby dwa osobne trace'y.
+8. `zapcore.NewTee(core, otelCore)`: każdy wpis idzie na stderr (JSON, czytany przez `filelog`) **i** do OTLP przez most `otelzap` (z `trace_id`). To świadoma decyzja w kodzie, której koszt (dwa razy więcej danych w Loki) ponosi platforma.
+</details>
+
+**Wniosek:** w podinfo instrumentację napisał deweloper: poziom 1 (SDK, ręczne spany) plus poziom 2 (middleware, klient HTTP). Pełna kontrola, ale też pełna odpowiedzialność autora za to, co i jak jest mierzone.
+
 ## Rozwiązywanie problemów
 
 | Objaw | Przyczyna i rozwiązanie |

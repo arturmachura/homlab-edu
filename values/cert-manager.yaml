@@ -1,0 +1,13 @@
+# cert-manager: wystawia i odnawia certyfikaty TLS w klastrze.
+# Tu potrzebny dla webhooka OpenTelemetry Operatora (etap 4b): API serwer Kubernetes
+# łączy się z webhookiem wyłącznie po HTTPS.
+# Pełna lista ustawień:
+#   helm show values jetstack/cert-manager --version v1.21.3
+
+crds:
+  enabled: true     # CRD (Certificate, Issuer...) instalowane razem z chartem
+  keep: true        # usunięcie aplikacji NIE usuwa CRD (i wszystkich certyfikatów w klastrze)
+
+prometheus:
+  servicemonitor:
+    enabled: true   # metryki cert-managera (np. dni do wygaśnięcia certyfikatów) w Prometheusie

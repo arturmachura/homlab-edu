@@ -1,0 +1,58 @@
+# OpenTelemetry Demo (Astronomy Shop): mikroserwisy w ~10 językach z instrumentacją OpenTelemetry.
+# https://github.com/open-telemetry/opentelemetry-demo
+# Pełna lista ustawień:
+#   helm show values open-telemetry/opentelemetry-demo --version 0.42.8
+#
+# Demo przynosi własny "mini stos" obserwowalności: kolektor, Jaeger, Prometheus, Grafanę
+# i OpenSearch. Wyłączamy go w całości: serwisy wysyłają telemetrię do NASZEGO kolektora
+# z etapu 3, a dane lądują w Tempo, Loki i Prometheusie zbudowanych wcześniej.
+
+default:
+  # Wszystkie serwisy budują adres kolektora ze zmiennej OTEL_COLLECTOR_NAME,
+  # np. OTEL_EXPORTER_OTLP_ENDPOINT=http://$(OTEL_COLLECTOR_NAME):4317.
+  # Podmieniamy ją na nasz kolektor w namespace otel; reszta zmiennych bez zmian.
+  envOverrides:
+    - name: OTEL_COLLECTOR_NAME
+      value: otel-collector.otel.svc.cluster.local
+
+components:
+  frontend-proxy:
+    # Envoy: jedno wejście do sklepu (/), Locusta (/loadgen/), flagd-ui (/feature)
+    # i endpointu OTLP dla przeglądarki (/otlp-http/).
+    ingress:
+      enabled: true
+      ingressClassName: traefik
+      hosts:
+        - host: shop.homelab.local
+          paths:
+            - path: /
+              pathType: Prefix
+              port: 8080
+
+  frontend:
+    # Przeglądarka (frontend-web) też wysyła trace'y. Domyślny adres to localhost:8080
+    # (pod docker compose), a u nas sklep jest pod shop.homelab.local.
+    envOverrides:
+      - name: PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+        value: http://shop.homelab.local/otlp-http/v1/traces
+
+  # Komponenty GenAI (agent, chatbot, serwer MCP z atrapą LLM) wyłączamy, żeby skupić się
+  # na klasycznych mikroserwisach. Można je włączyć później jako ćwiczenie z obserwowalności LLM.
+  agent:
+    enabled: false
+  chatbot:
+    enabled: false
+  mcp:
+    enabled: false
+
+# --- Wbudowany stos obserwowalności demo: wyłączony, używamy własnego ---
+opentelemetry-collector:
+  enabled: false
+jaeger:
+  enabled: false
+prometheus:
+  enabled: false
+grafana:
+  enabled: false
+opensearch:
+  enabled: false

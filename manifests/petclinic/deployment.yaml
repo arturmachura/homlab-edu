@@ -1,0 +1,43 @@
+# Spring PetClinic: klasyczna aplikacja Spring Boot bez żadnego kodu OpenTelemetry.
+# Źródła: https://github.com/spring-projects/spring-petclinic
+# Baza danych: H2 w pamięci (domyślny profil), więc dane znikają przy restarcie poda.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: petclinic
+  labels:
+    app: petclinic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: petclinic
+  template:
+    metadata:
+      labels:
+        app: petclinic
+    spec:
+      containers:
+        - name: petclinic
+          image: docker.io/springcommunity/spring-petclinic:3.5.6
+          ports:
+            - name: http
+              containerPort: 8080
+          # Spring Boot startuje kilkadziesiąt sekund (z agentem OTel jeszcze dłużej).
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36       # do 3 minut na start
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1Gi

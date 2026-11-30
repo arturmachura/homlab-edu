@@ -1,0 +1,20 @@
+# OpenTelemetry Operator: autoinstrumentacja (zero-code) i zarządzanie kolektorami przez CRD.
+# Pełna lista ustawień:
+#   helm show values open-telemetry/opentelemetry-operator --version 0.129.3
+#
+# Operator ma mutujący webhook: przy tworzeniu poda z adnotacją
+# instrumentation.opentelemetry.io/inject-<język> dokleja init container z agentem
+# i zmienne OTEL_*. Webhook musi mieć certyfikat TLS.
+
+admissionWebhooks:
+  # Certyfikat wystawia cert-manager (etap 4b, krok 1) i sam wstrzykuje CA do konfiguracji webhooka.
+  certManager:
+    enabled: true
+  # Domyślny tryb: certyfikat generowany przez Helm przy KAŻDYM renderowaniu. W Argo CD
+  # (które renderuje chart wielokrotnie) dawałoby to drift albo niezgodny certyfikat.
+  autoGenerateCert:
+    enabled: false
+
+manager:
+  serviceMonitor:
+    enabled: true   # metryki operatora w Prometheusie
