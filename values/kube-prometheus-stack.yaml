@@ -148,7 +148,7 @@ grafana:
       # Metryka z exemplarem → link do trace'a w Tempo.
       exemplarTraceIdDestinations:
         datasourceUid: tempo
-        traceIdLabelName: trace_id
+        traceIdLabelName: traceID
         urlDisplayLabel: Pokaż trace
   additionalDataSources:
     - name: Loki

@@ -48,7 +48,7 @@ Chaos wstrzykiwany w aplikację nie uderza w system, który ją obserwuje.
 Plik hosts nie obsługuje wildcardów, więc każdą nazwę trzeba dopisać osobno. Otwórz Notatnik **jako administrator**, edytuj `C:\Windows\System32\drivers\etc\hosts` i dopisz:
 
 ```
-192.168.1.192  argocd.homelab.local podinfo.homelab.local grafana.homelab.local prometheus.homelab.local alertmanager.homelab.local shop.homelab.local chaos.homelab.local
+192.168.1.192  argocd.homelab.local podinfo.homelab.local grafana.homelab.local prometheus.homelab.local alertmanager.homelab.local shop.homelab.local petclinic.homelab.local chaos.homelab.local
 ```
 
 Sprawdzenie:
@@ -68,7 +68,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://argocd.homelab.local/
 | Grafana | http://grafana.homelab.local | 2 |
 | Prometheus | http://prometheus.homelab.local | 2 |
 | Alertmanager | http://alertmanager.homelab.local | 2 |
-| Sklep (OpenTelemetry Demo) | http://shop.homelab.local | 4 |
+| Sklep (OpenTelemetry Demo) | http://shop.homelab.local | 4a |
+| Spring PetClinic | http://petclinic.homelab.local | 4b |
 | Chaos Dashboard | http://chaos.homelab.local | 6 |
 
 ## Grafana Cloud

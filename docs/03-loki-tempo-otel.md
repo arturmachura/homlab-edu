@@ -197,7 +197,10 @@ Prometheus to nie tylko pull. Te dwie opcje włączają odbiór danych wypychany
       # Metryka z exemplarem → link do trace'a w Tempo.
       exemplarTraceIdDestinations:
         datasourceUid: tempo
-        traceIdLabelName: trace_id
+        # Nazwa pola z identyfikatorem trace'a w exemplarze. Tempo (metrics-generator)
+        # zapisuje je jako "traceID"; inne źródła exemplarów mogą używać "trace_id".
+        # Sprawdzisz to, klikając kropkę exemplara w Explore.
+        traceIdLabelName: traceID
         urlDisplayLabel: Pokaż trace
   additionalDataSources:
     - name: Loki
@@ -477,6 +480,7 @@ Przejrzyj kod podinfo w wersji, którą masz wdrożoną (tag `6.17.0`), i odpowi
 | Brak logów z danego węzła | Czy pod kolektora działa na tym węźle? `kubectl -n otel get pods -o wide`. |
 | W Tempo brak trace'ów podinfo | `kubectl -n podinfo logs deploy/podinfo` (błędy eksportera OTLP?), zmienne `OTEL_*` w podzie, logi kolektora. |
 | Brak *Pokaż trace* przy logach | Link pojawia się tylko przy liniach z `trace_id` w structured metadata, czyli przy logach z SDK, nie z pliku. |
+| Exemplary są, ale brak przycisku *Pokaż trace* | `traceIdLabelName` w datasource Prometheusa nie zgadza się z nazwą pola w exemplarze. Kliknij kropkę i sprawdź nazwę (dla Tempo: `traceID`). |
 | Brak exemplarów na wykresie | Exemplary mają tylko metryki z Tempo (`traces_spanmetrics_*`); potrzebna flaga `exemplar-storage` i włączony przełącznik *Exemplars*. |
 
 ## Podsumowanie

@@ -53,7 +53,8 @@ Każdy krok wykonujesz ręcznie, rozumiejąc, co robi: bez skryptów „uruchom 
 | 1 | GitOps z Argo CD | [docs/01-argocd.md](docs/01-argocd.md) | ✅ |
 | 2 | Metryki: Prometheus, Alertmanager i Grafana | [docs/02-prometheus-grafana.md](docs/02-prometheus-grafana.md) | ⏳ |
 | 3 | Logi i trace'y: Loki, Tempo i OpenTelemetry Collector | [docs/03-loki-tempo-otel.md](docs/03-loki-tempo-otel.md) | |
-| 4 | Aplikacja z OpenTelemetry | — | |
+| 4a | OpenTelemetry Demo: system rozproszony, instrumentacja w 6 językach | [docs/04a-otel-demo.md](docs/04a-otel-demo.md) | |
+| 4b | Instrumentacja zero-code: OpenTelemetry Operator i Spring PetClinic | [docs/04b-zero-code.md](docs/04b-zero-code.md) | |
 | 5 | Awarie aplikacyjne (feature flagi) | — | |
 | 6 | Chaos engineering (Chaos Mesh) | — | |
 | 7 | Grafana Cloud | — | |
